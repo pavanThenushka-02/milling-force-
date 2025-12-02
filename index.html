@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Milling Force Analysis | ALUMEX PLC</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        alumex: {
+                            navy: '#0B1120',
+                            orange: '#ea580c',
+                            orangeHover: '#c2410c',
+                            blue: '#2563eb',
+                            green: '#16a34a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Custom Scrollbar */
+        .content-scroll::-webkit-scrollbar { width: 6px; }
+        .content-scroll::-webkit-scrollbar-track { background: transparent; }
+        .content-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 20px; }
+        .dark .content-scroll::-webkit-scrollbar-thumb { background-color: #475569; }
+
+        /* Animation */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .slide-in { animation: slideIn 0.3s ease-out forwards; }
+        
+        /* Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 5px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ea580c;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .dark input[type="range"] {
+            background: #475569;
+        }
+        
+        .yellow-box {
+            border: 2px solid #facc15;
+            background-color: #fefce8;
+        }
+        .dark .yellow-box {
+            background-color: #422006;
+            border-color: #a16207;
+        }
+
+        .green-box {
+            border: 2px solid #4ade80;
+            background-color: #f0fdf4;
+        }
+        .dark .green-box {
+            background-color: #064e3b;
+            border-color: #166534;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+    <!-- Navbar -->
+    <nav class="bg-alumex-navy text-white p-4 shadow-lg">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-alumex-orange rounded flex items-center justify-center font-bold text-2xl text-white shadow-md">A</div>
+                <div class="flex flex-col justify-center">
+                    <h1 class="font-bold text-xl tracking-wide text-white">ALUMEX PLC</h1>
+                    <p class="text-sm text-alumex-orange font-medium tracking-wide">Milling Force Analysis</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <button onclick="toggleDarkMode()" class="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-yellow-400 hover:text-yellow-300 transition shadow border border-slate-600">
+                    <i class="fas fa-sun" id="theme-icon"></i>
+                </button>
+                <button onclick="resetToDefaults()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-bold transition flex items-center gap-2">
+                    <i class="fas fa-redo"></i> Reset
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Layout -->
+    <main class="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Controls and Inputs (YELLOW BOX) -->
+        <div class="lg:col-span-4 space-y-6">
+            
+            <div class="yellow-box p-6 rounded-xl shadow-lg slide-in">
+                <div class="absolute -mt-9 -ml-6 bg-yellow-400 text-yellow-900 text-xs font-bold px-3 py-1 rounded-br-lg uppercase tracking-wide">
+                    Step 1: Inputs
+                </div>
+                
+                <h3 class="font-bold text-lg text-yellow-900 dark:text-yellow-100 mb-4 flex items-center">
+                    <i class="fas fa-cogs text-yellow-600 mr-3"></i> Machine & Cut Setup
+                </h3>
+                
+                <div class="space-y-4">
+                    <!-- Material Selection -->
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Material (Tensile Strength σ)</label>
+                        <select id="material-select" class="w-full p-2 bg-white dark:bg-slate-800 border border-yellow-400 rounded-lg text-slate-800 dark:text-white font-medium focus:ring-2 focus:ring-yellow-500">
+                            <option value="240">Aluminum 6063 (σ = 240 MPa)</option>
+                            <option value="570">Aluminum 7075 (σ = 570 MPa)</option>
+                            <option value="420">Mild Steel (σ = 420 MPa)</option>
+                            <option value="620">Stainless Steel (σ = 620 MPa)</option>
+                            <option value="330">Brass (σ = 330 MPa)</option>
+                        </select>
+                    </div>
+
+                    <!-- Surface Speed -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-sm font-bold text-slate-700 dark:text-slate-300">Surface Speed (Vc)</label>
+                            <span id="vc-value" class="text-blue-600 dark:text-blue-400 font-bold">100 m/min</span>
+                        </div>
+                        <input type="range" id="vc-slider" min="10" max="600" step="10" value="100" class="w-full h-2 bg-yellow-200 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <!-- Diameter & Teeth -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Dia (Dc) mm</label>
+                            <input type="number" id="dc-input" value="10" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Teeth (Zn)</label>
+                            <input type="number" id="zn-input" value="4" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
+                        </div>
+                    </div>
+
+                    <!-- Cut Dimensions -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Depth (d) mm</label>
+                            <input type="number" id="depth-input" value="5.5" step="0.1" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Height (h) mm</label>
+                            <input type="number" id="height-input" value="29" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
+                        </div>
+                    </div>
+
+                    <!-- Feed Per Tooth -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Feed per Tooth (fz) mm</label>
+                        <input type="number" id="fz-input" value="0.08" step="0.01" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
+                    </div>
+
+                    <div class="pt-4 border-t border-yellow-300 dark:border-yellow-700">
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Efficiency & Coefficients</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[10px]">Eff (η)</label>
+                                <input type="number" id="eff-input" value="0.85" step="0.01" max="1" class="w-full p-1 text-sm border rounded">
+                            </div>
+                            <div>
+                                <label class="text-[10px]">Kr (Radial)</label>
+                                <input type="number" id="kr-input" value="0.5" step="0.1" class="w-full p-1 text-sm border rounded">
+                            </div>
+                            <div>
+                                <label class="text-[10px]">Ka (Axial)</label>
+                                <input type="number" id="ka-input" value="0.2" step="0.1" class="w-full p-1 text-sm border rounded">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Results (GREEN BOXES) -->
+        <div class="lg:col-span-8 space-y-6">
+            
+            <!-- Speed & Feed Results -->
+            <div class="green-box p-6 rounded-xl shadow-lg slide-in relative">
+                 <div class="absolute top-0 left-0 bg-green-500 text-white text-xs font-bold px-3 py-1 rounded-br-lg rounded-tl-lg uppercase tracking-wide">
+                    Step 2: Speed & Feed
+                </div>
+                <h3 class="font-bold text-lg text-green-900 dark:text-green-100 mb-4 mt-2">Machine Settings</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Spindle Speed -->
+                    <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700 shadow-sm">
+                        <div class="flex justify-between items-end">
+                            <div>
+                                <span class="text-sm font-bold text-slate-500">Spindle Speed (N)</span>
+                                <div id="n-display" class="text-3xl font-bold text-slate-800 dark:text-white">3183 RPM</div>
+                            </div>
+                            <div class="text-right text-xs text-slate-400">Vc*1000/(π*Dc)</div>
+                        </div>
+                        <div id="n-status" class="mt-2 text-xs font-bold text-green-600 bg-green-100 p-1 rounded inline-block">SAFE (Limit: 1600)</div>
+                    </div>
+
+                    <!-- Feed Rate -->
+                    <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700 shadow-sm">
+                        <div class="flex justify-between items-end">
+                            <div>
+                                <span class="text-sm font-bold text-slate-500">Feed Rate (Vf)</span>
+                                <div id="vf-display" class="text-3xl font-bold text-slate-800 dark:text-white">1019 mm/min</div>
+                            </div>
+                            <div class="text-right text-xs text-slate-400">fz*Zn*N</div>
+                        </div>
+                        <div id="vf-status" class="mt-2 text-xs font-bold text-green-600 bg-green-100 p-1 rounded inline-block">SAFE (Limit: 370)</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Power & Forces Results -->
+            <div class="green-box p-6 rounded-xl shadow-lg slide-in relative">
+                <div class="absolute top-0 left-0 bg-green-500 text-white text-xs font-bold px-3 py-1 rounded-br-lg rounded-tl-lg uppercase tracking-wide">
+                    Step 3: Power & Forces
+                </div>
+                <h3 class="font-bold text-lg text-green-900 dark:text-green-100 mb-4 mt-2">Calculated Loads</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <!-- Power Calculation -->
+                    <div class="space-y-4">
+                        <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700 flex justify-between items-center">
+                            <div>
+                                <span class="text-sm font-bold text-slate-500 block">Material Removal (Q)</span>
+                                <span id="q-display" class="text-2xl font-bold text-slate-800 dark:text-white">16.2 cm³/min</span>
+                            </div>
+                            <div class="text-right text-xs text-slate-400">d*h*Vf/1000</div>
+                        </div>
+
+                        <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700">
+                             <div class="flex justify-between items-center mb-1">
+                                <span class="text-sm font-bold text-slate-500 block">Required Motor Power</span>
+                                <span id="pc-gross-display" class="text-2xl font-bold text-slate-800 dark:text-white">0.076 kW</span>
+                            </div>
+                            <div class="flex justify-between text-xs border-t dark:border-slate-600 pt-2 mt-2">
+                                <span id="pc-net-display" class="text-slate-400">Net Power: 0.065 kW</span>
+                                <span class="text-slate-400">Formula: (Q*σ/60000)/η</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Forces Display -->
+                    <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700">
+                        <h4 class="text-sm font-bold text-green-800 dark:text-green-200 uppercase border-b border-slate-200 dark:border-slate-600 pb-2 mb-3">Cutting Forces</h4>
+                        
+                        <div class="space-y-4">
+                            <!-- Ft -->
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <span class="text-sm font-bold text-slate-600 dark:text-slate-300 block">Tangential (Ft)</span>
+                                    <span class="text-[10px] text-slate-400">(Pc_net*60000)/Vc</span>
+                                </div>
+                                <div class="text-right">
+                                    <span id="ft-display" class="text-xl font-bold text-alumex-orange">39 N</span>
+                                    <span class="text-xs text-slate-500">N</span>
+                                </div>
+                            </div>
+                            <div class="w-full bg-slate-200 rounded-full h-1.5 dark:bg-slate-700">
+                                <div id="ft-bar" class="bg-alumex-orange h-1.5 rounded-full" style="width: 45%"></div>
+                            </div>
+
+                            <!-- Fr -->
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <span class="text-sm font-bold text-slate-600 dark:text-slate-300 block">Radial (Fr)</span>
+                                    <span class="text-[10px] text-slate-400">Ft * Kr</span>
+                                </div>
+                                <div class="text-right">
+                                    <span id="fr-display" class="text-xl font-bold text-alumex-blue">20 N</span>
+                                    <span class="text-xs text-slate-500">N</span>
+                                </div>
+                            </div>
+
+                            <!-- Fa -->
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <span class="text-sm font-bold text-slate-600 dark:text-slate-300 block">Axial (Fa)</span>
+                                    <span class="text-[10px] text-slate-400">Ft * Ka</span>
+                                </div>
+                                <div class="text-right">
+                                    <span id="fa-display" class="text-xl font-bold text-alumex-green">8 N</span>
+                                    <span class="text-xs text-slate-500">N</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization -->
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 slide-in">
+                <h3 class="font-bold text-lg text-slate-800 dark:text-white mb-4 flex items-center">
+                    <i class="fas fa-directions text-alumex-orange mr-3"></i> Force Vector Visualization
+                </h3>
+                <div class="relative h-48 bg-slate-100 dark:bg-slate-900 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700">
+                    <svg id="force-vectors" class="w-full h-full"></svg>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // --- LOGIC ---
+        function calculate() {
+            // 1. Get Inputs
+            const Vc = parseFloat(document.getElementById('vc-slider').value);
+            const Dc = parseFloat(document.getElementById('dc-input').value);
+            const Zn = parseFloat(document.getElementById('zn-input').value);
+            const d = parseFloat(document.getElementById('depth-input').value);
+            const h = parseFloat(document.getElementById('height-input').value);
+            const fz = parseFloat(document.getElementById('fz-input').value);
+            const sigma = parseFloat(document.getElementById('material-select').value);
+            const eff = parseFloat(document.getElementById('eff-input').value) || 1;
+            const Kr = parseFloat(document.getElementById('kr-input').value);
+            const Ka = parseFloat(document.getElementById('ka-input').value);
+
+            // 2. Calculations
+            
+            // RPM (N)
+            const N = (Vc * 1000) / (Math.PI * Dc);
+
+            // Feed Rate (Vf)
+            const Vf = fz * Zn * N;
+
+            // Material Removal (Q) cm3/min
+            const Q = (d * h * Vf) / 1000;
+
+            // Net Power (Pc_net) kW
+            const Pc_net = (Q * sigma) / 60000;
+
+            // Gross Power (Pc_gross)
+            const Pc_gross = Pc_net / eff;
+
+            // Tangential Force (Ft) N
+            // Ft = Power(W) / Speed(m/s) = (Pc_net * 1000) / (Vc / 60) = (Pc_net * 60000) / Vc
+            let Ft = 0;
+            if(Vc > 0) Ft = (Pc_net * 60000) / Vc;
+
+            // Radial & Axial
+            const Fr = Ft * Kr;
+            const Fa = Ft * Ka;
+
+            // 3. Update DOM
+            document.getElementById('vc-value').textContent = Vc + " m/min";
+            
+            // Speed & Feed
+            document.getElementById('n-display').textContent = Math.round(N) + " RPM";
+            document.getElementById('vf-display').textContent = Math.round(Vf) + " mm/min";
+            updateStatus('n-status', N, 35, 1600, 'RPM');
+            updateStatus('vf-status', Vf, 15, 370, 'mm/min');
+
+            // Power & Q
+            document.getElementById('q-display').textContent = Q.toFixed(1) + " cm³/min";
+            document.getElementById('pc-gross-display').textContent = Pc_gross.toFixed(3) + " kW";
+            document.getElementById('pc-net-display').textContent = "Net Power: " + Pc_net.toFixed(3) + " kW";
+
+            // Forces
+            document.getElementById('ft-display').textContent = Ft.toFixed(0) + " N";
+            document.getElementById('fr-display').textContent = Fr.toFixed(0) + " N";
+            document.getElementById('fa-display').textContent = Fa.toFixed(0) + " N";
+
+            // Update Bars
+            const maxForce = 2000; // Visualization scale
+            document.getElementById('ft-bar').style.width = Math.min((Ft/maxForce)*100, 100) + "%";
+
+            // Update Vectors
+            drawVectors(Ft, Fr, Fa);
+        }
+
+        function updateStatus(id, value, min, max, unit) {
+            const el = document.getElementById(id);
+            if(value >= min && value <= max) {
+                el.className = "mt-2 text-xs font-bold text-green-600 bg-green-100 p-1 rounded inline-block";
+                el.innerHTML = `<i class="fas fa-check-circle"></i> SAFE`;
+            } else {
+                el.className = "mt-2 text-xs font-bold text-red-600 bg-red-100 p-1 rounded inline-block";
+                el.innerHTML = `<i class="fas fa-exclamation-triangle"></i> UNSAFE (Limit: ${max})`;
+            }
+        }
+
+        function drawVectors(Ft, Fr, Fa) {
+            const svg = document.getElementById('force-vectors');
+            svg.innerHTML = ''; // Clear
+            const cx = svg.clientWidth / 2;
+            const cy = svg.clientHeight / 2;
+            const scale = 0.1; 
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const color = isDark ? '#94a3b8' : '#475569';
+
+            // Draw Tool
+            svg.innerHTML += `<circle cx="${cx}" cy="${cy}" r="30" fill="none" stroke="${color}" stroke-width="2"/>`;
+            
+            // Ft Arrow (Right)
+            drawArrow(svg, cx, cy, cx + (Ft*scale), cy, '#ea580c');
+            // Fr Arrow (Up)
+            drawArrow(svg, cx, cy, cx, cy - (Fr*scale), '#2563eb');
+            // Fa (Circle)
+            svg.innerHTML += `<circle cx="${cx}" cy="${cy}" r="${Math.max(5, Fa*scale)}" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="2,2"/>`;
+        }
+
+        function drawArrow(svg, x1, y1, x2, y2, color) {
+            if(Math.abs(x2-x1) < 5 && Math.abs(y2-y1) < 5) return; // Don't draw tiny arrows
+            
+            // Draw shaft
+            svg.innerHTML += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="3" />`;
+            
+            // Calculate arrowhead
+            const headLength = 10; // Length of arrow head lines
+            const angle = Math.atan2(y2 - y1, x2 - x1);
+            
+            // Line 1
+            const h1x = x2 - headLength * Math.cos(angle - Math.PI / 6);
+            const h1y = y2 - headLength * Math.sin(angle - Math.PI / 6);
+            
+            // Line 2
+            const h2x = x2 - headLength * Math.cos(angle + Math.PI / 6);
+            const h2y = y2 - headLength * Math.sin(angle + Math.PI / 6);
+
+            svg.innerHTML += `<line x1="${x2}" y1="${y2}" x2="${h1x}" y2="${h1y}" stroke="${color}" stroke-width="3" />`;
+            svg.innerHTML += `<line x1="${x2}" y1="${y2}" x2="${h2x}" y2="${h2y}" stroke="${color}" stroke-width="3" />`;
+        }
+
+        // --- EVENTS ---
+        const inputs = ['vc-slider', 'dc-input', 'zn-input', 'depth-input', 'height-input', 'fz-input', 'material-select', 'eff-input', 'kr-input', 'ka-input'];
+        inputs.forEach(id => {
+            document.getElementById(id).addEventListener('input', calculate);
+        });
+
+        // Theme Toggle
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            calculate(); // Redraw vectors with new colors
+        }
+
+        function resetToDefaults() {
+            document.getElementById('vc-slider').value = 10;
+            document.getElementById('dc-input').value = 10;
+            document.getElementById('zn-input').value = 4;
+            document.getElementById('depth-input').value = 5.5;
+            document.getElementById('height-input').value = 29;
+            document.getElementById('fz-input').value = 0.08;
+            document.getElementById('material-select').value = "240"; // Adjusted to match your photo logic (though photo had 700, Al6063 is 240)
+            calculate();
+        }
+
+        // Init
+        calculate();
+        window.onresize = calculate;
+    </script>
+</body>
+</html>
