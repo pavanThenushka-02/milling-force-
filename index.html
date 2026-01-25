@@ -1,478 +1,425 @@
 <!DOCTYPE html>
-<html lang="en" class="light">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Milling Force Analysis | ALUMEX PLC</title>
-    <!-- Tailwind CSS -->
+    <title>Drill Force Calculation</title>
+    
+    <!-- Tailwind CSS for styling -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        alumex: {
-                            navy: '#0B1120',
-                            orange: '#ea580c',
-                            orangeHover: '#c2410c',
-                            blue: '#2563eb',
-                            green: '#16a34a'
-                        }
-                    }
-                }
-            }
         }
     </script>
-    <!-- Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for translating JSX in the browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        
-        /* Custom Scrollbar */
-        .content-scroll::-webkit-scrollbar { width: 6px; }
-        .content-scroll::-webkit-scrollbar-track { background: transparent; }
-        .content-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 20px; }
-        .dark .content-scroll::-webkit-scrollbar-thumb { background-color: #475569; }
-
-        /* Animation */
-        @keyframes slideIn {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .slide-in { animation: slideIn 0.3s ease-out forwards; }
-        
-        /* Slider Styling */
-        input[type="range"] {
-            -webkit-appearance: none;
-            height: 6px;
-            background: #e2e8f0;
-            border-radius: 5px;
-            outline: none;
-        }
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: #ea580c;
-            cursor: pointer;
-            border: 2px solid white;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-        }
-        .dark input[type="range"] {
-            background: #475569;
-        }
-        
-        .yellow-box {
-            border: 2px solid #facc15;
-            background-color: #fefce8;
-        }
-        .dark .yellow-box {
-            background-color: #422006;
-            border-color: #a16207;
-        }
-
-        .green-box {
-            border: 2px solid #4ade80;
-            background-color: #f0fdf4;
-        }
-        .dark .green-box {
-            background-color: #064e3b;
-            border-color: #166534;
+        /* Print optimizations */
+        @media print {
+            body { background-color: white; }
+            .no-print { display: none !important; }
+            .print-full-width { width: 100% !important; max-width: none !important; }
+            .dark { color: black !important; background: white !important; }
+            .dark * { color: black !important; background: transparent !important; border-color: #ddd !important; }
         }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-300">
+<body class="bg-gray-50 text-gray-800 font-sans selection:bg-blue-100">
+    <div id="root"></div>
 
-    <!-- Navbar -->
-    <nav class="bg-alumex-navy text-white p-4 shadow-lg">
-        <div class="max-w-7xl mx-auto flex justify-between items-center">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-alumex-orange rounded flex items-center justify-center font-bold text-2xl text-white shadow-md">A</div>
-                <div class="flex flex-col justify-center">
-                    <h1 class="font-bold text-xl tracking-wide text-white">ALUMEX PLC</h1>
-                    <p class="text-sm text-alumex-orange font-medium tracking-wide">Milling Force Analysis</p>
-                </div>
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ICONS (Inline SVGs) ---
+        const CalculatorIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 text-white"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
+        );
+        const RotateCcwIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        );
+        const PrinterIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+        );
+        const InfoIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        );
+        const SettingsIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        );
+        const RulerIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
+        );
+        const ActivityIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        );
+        const CheckCircleIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>
+        );
+        const AlertTriangleIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        );
+        const MoonIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        );
+        const SunIcon = ({className}) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        );
+
+        // --- CONSTANTS ---
+        const MATERIAL_DB = [
+          { name: "Aluminum 6063", kc: 650, hb: 75, unitPower: 0.3 },
+          { name: "Mild Steel 1018", kc: 1750, hb: 140, unitPower: 0.9 },
+          { name: "Stainless Steel 304", kc: 2300, hb: 180, unitPower: 1.6 },
+          { name: "Cast Iron (Gray)", kc: 1200, hb: 180, unitPower: 0.8 },
+          { name: "Titanium Alloy (Ti-6Al-4V)", kc: 2200, hb: 320, unitPower: 1.4 }
+        ];
+
+        const TOOL_MATERIALS = [
+          { name: "HSS (High Speed Steel)", E: 210 }, // GPa
+          { name: "Solid Carbide", E: 580 } // GPa
+        ];
+
+        const END_CONDITIONS = [
+          { name: "Fixed-Free (Initial Entry)", k: 2.0, desc: "Drill held in chuck, tip unguided" },
+          { name: "Fixed-Pinned (Engaged)", k: 0.7, desc: "Drill held in chuck, tip in hole" },
+          { name: "Pinned-Pinned", k: 1.0, desc: "Theoretical standard" },
+          { name: "Fixed-Fixed", k: 0.5, desc: "Both ends rigidly guided" }
+        ];
+
+        // --- HELPER COMPONENTS ---
+        const format = (num, decimals = 2) => {
+          if (num === null || num === undefined || isNaN(num)) return "-";
+          return num.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        };
+
+        const MathRow = ({ label, symbol, eq, sub, result, unit, isSafe, isStatus }) => (
+          <div className={`mb-4 p-3 rounded border ${
+            isStatus 
+              ? (isSafe ? 'bg-green-100 border-green-300 dark:bg-green-900/30 dark:border-green-800' : 'bg-red-100 border-red-300 dark:bg-red-900/30 dark:border-red-800') 
+              : 'bg-green-50/50 border-green-100 dark:bg-green-900/10 dark:border-green-800/50'
+          }`}>
+            <div className="flex justify-between items-start mb-1">
+              <span className="font-semibold text-gray-800 dark:text-gray-200 text-sm">{label}</span>
+              <span className="font-mono text-xs text-gray-500 dark:text-gray-400">{symbol}</span>
             </div>
-            <div class="flex items-center gap-4">
-                <button onclick="toggleDarkMode()" class="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-yellow-400 hover:text-yellow-300 transition shadow border border-slate-600">
-                    <i class="fas fa-sun" id="theme-icon"></i>
-                </button>
-                <button onclick="resetToDefaults()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-bold transition flex items-center gap-2">
-                    <i class="fas fa-redo"></i> Reset
-                </button>
+            <div className="text-xs text-gray-500 dark:text-gray-400 font-serif italic mb-1 border-b border-gray-200 dark:border-gray-700 pb-1">
+              {eq}
             </div>
-        </div>
-    </nav>
-
-    <!-- Main Layout -->
-    <main class="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        <!-- Left Column: Controls and Inputs (YELLOW BOX) -->
-        <div class="lg:col-span-4 space-y-6">
-            
-            <div class="yellow-box p-6 rounded-xl shadow-lg slide-in">
-                <div class="absolute -mt-9 -ml-6 bg-yellow-400 text-yellow-900 text-xs font-bold px-3 py-1 rounded-br-lg uppercase tracking-wide">
-                    Step 1: Inputs
-                </div>
-                
-                <h3 class="font-bold text-lg text-yellow-900 dark:text-yellow-100 mb-4 flex items-center">
-                    <i class="fas fa-cogs text-yellow-600 mr-3"></i> Machine & Cut Setup
-                </h3>
-                
-                <div class="space-y-4">
-                    <!-- Material Selection -->
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Material (Tensile Strength σ)</label>
-                        <select id="material-select" class="w-full p-2 bg-white dark:bg-slate-800 border border-yellow-400 rounded-lg text-slate-800 dark:text-white font-medium focus:ring-2 focus:ring-yellow-500">
-                            <option value="240">Aluminum 6063 (σ = 240 MPa)</option>
-                            <option value="570">Aluminum 7075 (σ = 570 MPa)</option>
-                            <option value="420">Mild Steel (σ = 420 MPa)</option>
-                            <option value="620">Stainless Steel (σ = 620 MPa)</option>
-                            <option value="330">Brass (σ = 330 MPa)</option>
-                        </select>
-                    </div>
-
-                    <!-- Surface Speed -->
-                    <div>
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="text-sm font-bold text-slate-700 dark:text-slate-300">Surface Speed (Vc)</label>
-                            <span id="vc-value" class="text-blue-600 dark:text-blue-400 font-bold">100 m/min</span>
-                        </div>
-                        <input type="range" id="vc-slider" min="10" max="600" step="10" value="100" class="w-full h-2 bg-yellow-200 rounded-lg appearance-none cursor-pointer">
-                    </div>
-
-                    <!-- Diameter & Teeth -->
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Dia (Dc) mm</label>
-                            <input type="number" id="dc-input" value="10" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Teeth (Zn)</label>
-                            <input type="number" id="zn-input" value="4" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
-                        </div>
-                    </div>
-
-                    <!-- Cut Dimensions -->
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Depth (d) mm</label>
-                            <input type="number" id="depth-input" value="5.5" step="0.1" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Height (h) mm</label>
-                            <input type="number" id="height-input" value="29" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
-                        </div>
-                    </div>
-
-                    <!-- Feed Per Tooth -->
-                    <div>
-                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Feed per Tooth (fz) mm</label>
-                        <input type="number" id="fz-input" value="0.08" step="0.01" class="w-full p-2 border border-yellow-400 rounded bg-white dark:bg-slate-800 text-slate-800 dark:text-white">
-                    </div>
-
-                    <div class="pt-4 border-t border-yellow-300 dark:border-yellow-700">
-                        <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Efficiency & Coefficients</label>
-                        <div class="grid grid-cols-3 gap-2">
-                            <div>
-                                <label class="text-[10px]">Eff (η)</label>
-                                <input type="number" id="eff-input" value="0.85" step="0.01" max="1" class="w-full p-1 text-sm border rounded">
-                            </div>
-                            <div>
-                                <label class="text-[10px]">Kr (Radial)</label>
-                                <input type="number" id="kr-input" value="0.5" step="0.1" class="w-full p-1 text-sm border rounded">
-                            </div>
-                            <div>
-                                <label class="text-[10px]">Ka (Axial)</label>
-                                <input type="number" id="ka-input" value="0.2" step="0.1" class="w-full p-1 text-sm border rounded">
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <div className="text-xs text-gray-400 dark:text-gray-500 font-mono mb-2 overflow-x-auto whitespace-nowrap">
+              {sub}
             </div>
-        </div>
-
-        <!-- Right Column: Results (GREEN BOXES) -->
-        <div class="lg:col-span-8 space-y-6">
-            
-            <!-- Speed & Feed Results -->
-            <div class="green-box p-6 rounded-xl shadow-lg slide-in relative">
-                 <div class="absolute top-0 left-0 bg-green-500 text-white text-xs font-bold px-3 py-1 rounded-br-lg rounded-tl-lg uppercase tracking-wide">
-                    Step 2: Speed & Feed
-                </div>
-                <h3 class="font-bold text-lg text-green-900 dark:text-green-100 mb-4 mt-2">Machine Settings</h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Spindle Speed -->
-                    <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700 shadow-sm">
-                        <div class="flex justify-between items-end">
-                            <div>
-                                <span class="text-sm font-bold text-slate-500">Spindle Speed (N)</span>
-                                <div id="n-display" class="text-3xl font-bold text-slate-800 dark:text-white">3183 RPM</div>
-                            </div>
-                            <div class="text-right text-xs text-slate-400">Vc*1000/(π*Dc)</div>
-                        </div>
-                        <div id="n-status" class="mt-2 text-xs font-bold text-green-600 bg-green-100 p-1 rounded inline-block">SAFE (Limit: 1600)</div>
-                    </div>
-
-                    <!-- Feed Rate -->
-                    <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700 shadow-sm">
-                        <div class="flex justify-between items-end">
-                            <div>
-                                <span class="text-sm font-bold text-slate-500">Feed Rate (Vf)</span>
-                                <div id="vf-display" class="text-3xl font-bold text-slate-800 dark:text-white">1019 mm/min</div>
-                            </div>
-                            <div class="text-right text-xs text-slate-400">fz*Zn*N</div>
-                        </div>
-                        <div id="vf-status" class="mt-2 text-xs font-bold text-green-600 bg-green-100 p-1 rounded inline-block">SAFE (Limit: 370)</div>
-                    </div>
-                </div>
+            <div className="flex items-baseline justify-end">
+              <span className={`text-xl font-bold ${isStatus ? (isSafe ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400') : 'text-gray-900 dark:text-gray-100'}`}>
+                {result}
+              </span>
+              {unit && <span className="ml-1 text-sm text-gray-600 dark:text-gray-400 font-medium">{unit}</span>}
             </div>
+          </div>
+        );
 
-            <!-- Power & Forces Results -->
-            <div class="green-box p-6 rounded-xl shadow-lg slide-in relative">
-                <div class="absolute top-0 left-0 bg-green-500 text-white text-xs font-bold px-3 py-1 rounded-br-lg rounded-tl-lg uppercase tracking-wide">
-                    Step 3: Power & Forces
+        const InputField = ({ label, value, onChange, unit, step = "0.1", tooltip }) => (
+          <div className="mb-3">
+            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider mb-1 flex items-center gap-1">
+              {label}
+              {tooltip && (
+                <div className="group relative">
+                  <InfoIcon className="w-3 h-3 text-gray-400 cursor-help" />
+                  <div className="absolute left-0 bottom-full mb-1 hidden group-hover:block w-48 bg-gray-800 text-white text-xs p-2 rounded z-10">
+                    {tooltip}
+                  </div>
                 </div>
-                <h3 class="font-bold text-lg text-green-900 dark:text-green-100 mb-4 mt-2">Calculated Loads</h3>
+              )}
+            </label>
+            <div className="flex rounded-md shadow-sm">
+              <input
+                type="number"
+                step={step}
+                value={value}
+                onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+                className="block w-full rounded-l-md border-gray-300 focus:border-blue-500 focus:ring-blue-500 bg-yellow-50 text-gray-900 font-medium p-2 text-right border 
+                dark:bg-yellow-900/20 dark:border-yellow-700/50 dark:text-yellow-100 dark:placeholder-yellow-500/50"
+              />
+              <span className="inline-flex items-center px-3 rounded-r-md border border-l-0 border-gray-300 bg-gray-50 text-gray-500 text-xs dark:bg-slate-700 dark:border-slate-600 dark:text-gray-300">
+                {unit}
+              </span>
+            </div>
+          </div>
+        );
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        const SelectField = ({ label, value, options, onChange, renderOption }) => (
+          <div className="mb-3">
+            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider mb-1">{label}</label>
+            <select
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 bg-yellow-50 text-gray-900 font-medium p-2 border
+              dark:bg-yellow-900/20 dark:border-yellow-700/50 dark:text-yellow-100"
+            >
+              {options.map((opt, idx) => (
+                <option key={idx} value={opt.name}>
+                  {renderOption ? renderOption(opt) : opt.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+
+        // --- MAIN APP COMPONENT ---
+        function App() {
+          const [materialName, setMaterialName] = useState(MATERIAL_DB[0].name);
+          const [toolMaterialName, setToolMaterialName] = useState(TOOL_MATERIALS[0].name);
+          const [diameter, setDiameter] = useState(10.3);
+          const [feed, setFeed] = useState(0.25);
+          const [rpm, setRpm] = useState(2470);
+          const [length, setLength] = useState(100);
+          const [endConditionName, setEndConditionName] = useState(END_CONDITIONS[0].name);
+          const [darkMode, setDarkMode] = useState(false);
+
+          const material = MATERIAL_DB.find(m => m.name === materialName) || MATERIAL_DB[0];
+          const toolMaterial = TOOL_MATERIALS.find(t => t.name === toolMaterialName) || TOOL_MATERIALS[0];
+          const endCondition = END_CONDITIONS.find(e => e.name === endConditionName) || END_CONDITIONS[0];
+
+          // --- CALCULATIONS ---
+          const torqueVal = (0.021 * material.kc * Math.pow(feed, 0.8) * Math.pow(diameter, 1.8)) / 1000;
+          const thrustCut = 0.35 * material.kc * Math.pow(feed, 0.8) * Math.pow(diameter, 0.8);
+          const thrustChisel = 0.07 * material.hb * Math.pow(diameter, 2);
+          const thrustVal = thrustCut + thrustChisel;
+          const mrr = (Math.PI * Math.pow(diameter, 2) / 4) * feed * rpm;
+          const powerKw = (mrr / 16387) * material.unitPower * 0.746;
+          const powerHp = powerKw / 0.746;
+          const I = (Math.PI * Math.pow(diameter, 4)) / 64;
+          const E_MPa = toolMaterial.E * 1000;
+          const Le = endCondition.k * length;
+          const pCrit = (Math.PI ** 2 * E_MPa * I) / Math.pow(Le, 2);
+          
+          const safetyFactor = pCrit / thrustVal;
+          const isSafe = safetyFactor > 1.5;
+          const bucklingRisk = safetyFactor < 1.0;
+
+          const handleReset = () => {
+            setDiameter(10.3);
+            setFeed(0.25);
+            setRpm(2470);
+            setLength(50);
+            setMaterialName(MATERIAL_DB[0].name);
+          };
+
+          const handlePrint = () => {
+            window.print();
+          };
+
+          return (
+            <div className={darkMode ? "dark" : ""}>
+              <div className="min-h-screen bg-gray-50 text-gray-800 font-sans selection:bg-blue-100 print:bg-white dark:bg-slate-900 dark:text-gray-100 transition-colors duration-200">
+                {/* Header */}
+                <header className="bg-slate-900 text-white shadow-lg no-print dark:bg-slate-950 border-b border-slate-800">
+                  <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                    <div className="flex items-center space-x-3">
+                      <div className="p-2 bg-blue-600 rounded-lg">
+                        <CalculatorIcon />
+                      </div>
+                      <div>
+                        <h1 className="text-xl font-bold tracking-tight">Drill Force Calculation</h1>
+                        <p className="text-xs text-blue-200 uppercase tracking-wider font-semibold">Engineering Calculation Module</p>
+                      </div>
+                    </div>
+                    <div className="flex space-x-2">
+                      <button onClick={() => setDarkMode(!darkMode)} className="flex items-center px-3 py-2 bg-slate-800 hover:bg-slate-700 rounded text-sm transition-colors border border-slate-700 text-gray-300">
+                        {darkMode ? <SunIcon className="w-4 h-4 mr-2" /> : <MoonIcon className="w-4 h-4 mr-2" />} 
+                        {darkMode ? "Light" : "Dark"}
+                      </button>
+                      <button onClick={handleReset} className="flex items-center px-3 py-2 bg-slate-800 hover:bg-slate-700 rounded text-sm transition-colors border border-slate-700 text-gray-300">
+                        <RotateCcwIcon className="w-4 h-4 mr-2" /> Reset
+                      </button>
+                      <button onClick={handlePrint} className="flex items-center px-3 py-2 bg-blue-600 hover:bg-blue-500 rounded text-sm font-medium transition-colors shadow-sm">
+                        <PrinterIcon className="w-4 h-4 mr-2" /> Export PDF
+                      </button>
+                    </div>
+                  </div>
+                </header>
+
+                <main className="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     
-                    <!-- Power Calculation -->
-                    <div class="space-y-4">
-                        <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700 flex justify-between items-center">
+                    {/* LEFT COLUMN - INPUTS */}
+                    <div className="lg:col-span-4 space-y-6 print-full-width">
+                      <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden dark:bg-slate-800 dark:border-slate-700">
+                        <div className="bg-slate-100 px-4 py-3 border-b border-gray-200 flex items-center dark:bg-slate-700 dark:border-slate-600">
+                          <SettingsIcon className="w-4 h-4 mr-2 text-slate-500 dark:text-slate-300" />
+                          <h3 className="font-bold text-gray-700 text-sm uppercase dark:text-slate-200">1. Workpiece Material</h3>
+                        </div>
+                        <div className="p-4">
+                          <SelectField label="Material" value={materialName} options={MATERIAL_DB} onChange={setMaterialName} renderOption={(m) => m.name} />
+                          <div className="grid grid-cols-2 gap-2 mt-4">
+                            <div className="bg-gray-50 p-2 rounded border border-gray-200 text-center dark:bg-slate-700/50 dark:border-slate-600">
+                              <div className="text-xs text-gray-500 dark:text-gray-400">Spec. Cutting Force (Kc)</div>
+                              <div className="font-mono font-bold text-gray-700 dark:text-gray-200">{material.kc} <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400">MPa</span></div>
+                            </div>
+                            <div className="bg-gray-50 p-2 rounded border border-gray-200 text-center dark:bg-slate-700/50 dark:border-slate-600">
+                              <div className="text-xs text-gray-500 dark:text-gray-400">Unit Power (Up)</div>
+                              <div className="font-mono font-bold text-gray-700 dark:text-gray-200">{material.unitPower} <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400">HP/in³/min</span></div>
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+
+                      <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden dark:bg-slate-800 dark:border-slate-700">
+                        <div className="bg-slate-100 px-4 py-3 border-b border-gray-200 flex items-center dark:bg-slate-700 dark:border-slate-600">
+                          <RulerIcon className="w-4 h-4 mr-2 text-slate-500 dark:text-slate-300" />
+                          <h3 className="font-bold text-gray-700 text-sm uppercase dark:text-slate-200">2. Drill Geometry & Cut</h3>
+                        </div>
+                        <div className="p-4">
+                          <InputField label="Drill Diameter (D)" value={diameter} onChange={setDiameter} unit="mm" />
+                          <InputField label="Feed per Rev (f)" value={feed} onChange={setFeed} unit="mm/rev" step="0.01" />
+                          <InputField label="Spindle Speed (N)" value={rpm} onChange={setRpm} unit="rpm" step="10" />
+                        </div>
+                      </section>
+
+                      <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden dark:bg-slate-800 dark:border-slate-700">
+                        <div className="bg-slate-100 px-4 py-3 border-b border-gray-200 flex items-center dark:bg-slate-700 dark:border-slate-600">
+                          <ActivityIcon className="w-4 h-4 mr-2 text-slate-500 dark:text-slate-300" />
+                          <h3 className="font-bold text-gray-700 text-sm uppercase dark:text-slate-200">3. Stability Params</h3>
+                        </div>
+                        <div className="p-4">
+                          <SelectField label="Tool Material" value={toolMaterialName} options={TOOL_MATERIALS} onChange={setToolMaterialName} />
+                          <div className="text-xs text-gray-500 dark:text-gray-400 mb-4 px-1">Young's Modulus (E): <span className="font-mono text-gray-700 dark:text-gray-200">{toolMaterial.E} GPa</span></div>
+                          <InputField label="Stick-out Length (L)" value={length} onChange={setLength} unit="mm" tooltip="The unsupported length of the drill extending from the chuck" />
+                          <SelectField label="End Condition (K)" value={endConditionName} options={END_CONDITIONS} onChange={setEndConditionName} renderOption={(e) => `${e.name} (K=${e.k})`} />
+                        </div>
+                      </section>
+                    </div>
+
+                    {/* RIGHT COLUMN - OUTPUTS */}
+                    <div className="lg:col-span-8 space-y-6 print-full-width">
+                      <section className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden dark:bg-slate-800 dark:border-slate-700">
+                        <div className="bg-green-600 px-4 py-3 border-b border-green-700 flex justify-between items-center text-white dark:bg-green-800 dark:border-green-900">
+                          <h3 className="font-bold text-sm uppercase tracking-wide flex items-center">
+                            <ActivityIcon className="w-4 h-4 mr-2" /> Drilling Mechanics Results
+                          </h3>
+                          <span className="text-xs bg-green-700 px-2 py-1 rounded border border-green-500 dark:bg-green-900 dark:border-green-600">Live Calculation</span>
+                        </div>
+                        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div>
+                            <MathRow label="Thrust Force (Ft)" symbol="Ft" eq="0.35 · Kc · f^0.8 · D^0.8 + 0.07 · HB · D^2" sub={`0.35 · ${material.kc} · ${feed}^0.8 · ${diameter}^0.8 + 0.07 · ${material.hb} · ${diameter}^2`} result={format(thrustVal, 0)} unit="N" />
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-[-10px] px-1">Total axial force on the spindle.</p>
+                            <a href="https://www.engineersedge.com/calculators/power_requirements_drilling_and_reaming_16441.htm" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-[10px] mt-1 font-medium hover:underline opacity-80 hover:opacity-100 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+                                Reference: Engineers Edge (Thrust)
+                                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="ml-1"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+                             </a>
+                          </div>
+                          <div>
+                            <MathRow label="Cutting Torque (Mc)" symbol="Mc" eq="(0.021 · Kc · f^0.8 · D^1.8) / 1000" sub={`(0.021 · ${material.kc} · ${feed}^0.8 · ${diameter}^1.8) / 1000`} result={format(torqueVal, 2)} unit="N·m" />
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-[-10px] px-1">Torque required at the drill tip.</p>
+                            <a href="https://www.ijert.org/prediction-of-thrust-force-and-torque-in-drilling-on-aluminum-6061-t6-alloy" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-[10px] mt-1 font-medium hover:underline opacity-80 hover:opacity-100 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+                                Reference: IJERT (Torque)
+                                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="ml-1"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+                             </a>
+                          </div>
+                          
+                          <div className="pt-4 border-t border-gray-100 dark:border-slate-700">
+                             <MathRow label="Material Removal Rate (Q)" symbol="Q" eq="(π · D² / 4) · f · N" sub={`(π · ${diameter}² / 4) · ${feed} · ${rpm}`} result={format(mrr, 1)} unit="mm³/min" />
+                             <p className="text-xs text-gray-500 dark:text-gray-400 mt-[-10px] px-1">Volume removed per minute.</p>
+                             <a href="https://www.formuladen.com/en/material-removal-rate-during-drilling-operation-formula/Formula-10800?utm_source=chatgpt.com" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-[10px] mt-1 font-medium hover:underline opacity-80 hover:opacity-100 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+                                Reference: FormulaDen (MRR)
+                                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="ml-1"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+                             </a>
+                          </div>
+
+                          <div className="pt-4 border-t border-gray-100 dark:border-slate-700">
+                            <MathRow label="Cutting Power (Pc)" symbol="Pc" eq="(MRR / 16387) · Up · 0.746" sub={`(${format(mrr, 0)} / 16387) · ${material.unitPower} · 0.746`} result={format(powerKw, 2)} unit="kW" />
+                            <div className="mt-[-10px] px-1 flex items-center gap-2">
+                               <span className="text-xs text-gray-500 dark:text-gray-400">Equivalent:</span>
+                               <span className="text-sm font-bold text-gray-700 dark:text-gray-300">{format(powerHp, 2)} HP</span>
+                            </div>
+                            <a href="https://www.ctemag.com/articles/new-mill?utm_source=chatgpt.com" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-[10px] mt-1 font-medium hover:underline opacity-80 hover:opacity-100 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+                                Reference: CTE Mag (Power)
+                                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="ml-1"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+                             </a>
+                          </div>
+                        </div>
+                      </section>
+
+                      <section className={`rounded-xl shadow-sm border overflow-hidden ${bucklingRisk ? 'border-red-200 ring-4 ring-red-50 dark:border-red-800 dark:ring-red-900/20' : 'border-gray-200 dark:border-slate-700'}`}>
+                        <div className={`px-4 py-3 border-b flex justify-between items-center ${bucklingRisk ? 'bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800' : 'bg-slate-100 border-gray-200 dark:bg-slate-700 dark:border-slate-600'}`}>
+                          <h3 className={`font-bold text-sm uppercase tracking-wide flex items-center ${bucklingRisk ? 'text-red-800 dark:text-red-300' : 'text-gray-700 dark:text-slate-200'}`}>
+                            <RulerIcon className="w-4 h-4 mr-2" /> Buckling Stability Analysis (Euler)
+                          </h3>
+                        </div>
+                        <div className="p-6 bg-white dark:bg-slate-800">
+                          <div className="flex items-start gap-4 mb-6">
+                            <div className="flex-1">
+                              <h4 className="font-bold text-gray-800 dark:text-gray-100 mb-2">Column Parameters</h4>
+                              <ul className="text-sm space-y-1 text-gray-600 dark:text-gray-400">
+                                <li className="flex justify-between border-b border-gray-100 dark:border-slate-700 py-1"><span>Eff. Length Factor (K):</span><span className="font-mono font-bold text-blue-600 dark:text-blue-400">{endCondition.k}</span></li>
+                                <li className="flex justify-between border-b border-gray-100 dark:border-slate-700 py-1"><span>Column Length (L):</span><span className="font-mono">{length} mm</span></li>
+                                <li className="flex justify-between border-b border-gray-100 dark:border-slate-700 py-1"><span>Young's Modulus (E):</span><span className="font-mono">{E_MPa} MPa</span></li>
+                                <li className="flex justify-between border-b border-gray-100 dark:border-slate-700 py-1">
+                                  <div>
+                                    <span className="block">Area MoI (I):</span>
+                                    <span className="text-[10px] text-gray-400 font-serif italic block">I = (π · D⁴) / 64</span>
+                                  </div>
+                                  <span className="font-mono">{format(I, 1)} mm⁴</span>
+                                </li>
+                              </ul>
+                            </div>
+                            <div className="flex-1 bg-gray-50 rounded p-4 border border-gray-100 dark:bg-slate-700/50 dark:border-slate-600">
+                              <div className="text-xs text-gray-500 dark:text-gray-400 font-serif italic text-center mb-1">P_crit = (π² · E · I) / (K · L)²</div>
+                              <div className="text-center mb-3">
+                                  <a href="https://en.wikipedia.org/wiki/Euler%27s_critical_load" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-[10px] text-blue-500 hover:text-blue-700 hover:underline dark:text-blue-400 dark:hover:text-blue-300">
+                                      Reference: Euler's Theory
+                                      <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="ml-1"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+                                  </a>
+                              </div>
+                              <div className="text-center">
+                                <div className="text-xs text-gray-500 dark:text-gray-400 uppercase font-semibold">Critical Buckling Load</div>
+                                <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">{format(pCrit, 0)} <span className="text-sm text-gray-500 dark:text-gray-400">N</span></div>
+                              </div>
+                            </div>
+                          </div>
+                          <div className={`rounded-lg p-4 border-l-4 flex items-center justify-between ${isSafe ? 'bg-green-50 border-green-500 dark:bg-green-900/20' : (bucklingRisk ? 'bg-red-50 border-red-500 dark:bg-red-900/20' : 'bg-yellow-50 border-yellow-500 dark:bg-yellow-900/20')}`}>
                             <div>
-                                <span class="text-sm font-bold text-slate-500 block">Material Removal (Q)</span>
-                                <span id="q-display" class="text-2xl font-bold text-slate-800 dark:text-white">16.2 cm³/min</span>
+                              <div className="text-xs font-bold uppercase tracking-wider mb-1 opacity-70 dark:text-gray-300">{isSafe ? 'Analysis Result' : 'WARNING'}</div>
+                              <div className="flex items-center gap-2">
+                                {isSafe ? <CheckCircleIcon className="text-green-600 dark:text-green-400 w-6 h-6"/> : <AlertTriangleIcon className={`${bucklingRisk ? 'text-red-600 dark:text-red-400' : 'text-yellow-600 dark:text-yellow-400'} w-6 h-6`}/>}
+                                <span className={`text-lg font-bold ${isSafe ? 'text-green-800 dark:text-green-300' : (bucklingRisk ? 'text-red-800 dark:text-red-300' : 'text-yellow-800 dark:text-yellow-300')}`}>{isSafe ? 'STABLE - SAFE TO DRILL' : (bucklingRisk ? 'FAILURE PREDICTED' : 'MARGINAL STABILITY')}</span>
+                              </div>
+                              <div className="text-sm mt-1 opacity-80 dark:text-gray-300">{isSafe ? `Load is ${(100/safetyFactor).toFixed(1)}% of critical limit.` : `Thrust force exceeds ${(1/safetyFactor).toFixed(2)}x the buckling limit.`}</div>
+                              <div className="text-xs mt-1 text-gray-500 dark:text-gray-400 italic">
+                                  {isSafe ? "(Percentage of the drill's maximum compressive strength being used)" : "(Drill is likely to bend or break under this load)"}
+                              </div>
+                              <a href="https://en.wikipedia.org/wiki/Factor_of_safety" target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-[10px] mt-1 font-medium hover:underline opacity-80 hover:opacity-100 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+                                  Explain / Reference: Safety Factor
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="ml-1"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+                              </a>
                             </div>
-                            <div class="text-right text-xs text-slate-400">d*h*Vf/1000</div>
+                            <div className="text-right">
+                              <div className="text-xs text-gray-500 dark:text-gray-400 uppercase font-semibold">Safety Factor</div>
+                              <div className="text-[10px] text-gray-400 dark:text-gray-500 font-serif italic mb-1">S.F. = P_crit / Ft</div>
+                              <div className={`text-3xl font-bold ${isSafe ? 'text-green-700 dark:text-green-400' : (bucklingRisk ? 'text-red-600 dark:text-red-400' : 'text-yellow-600 dark:text-yellow-400')}`}>{format(safetyFactor, 2)}</div>
+                            </div>
+                          </div>
                         </div>
-
-                        <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700">
-                             <div class="flex justify-between items-center mb-1">
-                                <span class="text-sm font-bold text-slate-500 block">Required Motor Power</span>
-                                <span id="pc-gross-display" class="text-2xl font-bold text-slate-800 dark:text-white">0.076 kW</span>
-                            </div>
-                            <div class="flex justify-between text-xs border-t dark:border-slate-600 pt-2 mt-2">
-                                <span id="pc-net-display" class="text-slate-400">Net Power: 0.065 kW</span>
-                                <span class="text-slate-400">Formula: (Q*σ/60000)/η</span>
-                            </div>
-                        </div>
+                      </section>
                     </div>
-
-                    <!-- Forces Display -->
-                    <div class="bg-white dark:bg-slate-800 p-4 rounded border border-green-300 dark:border-green-700">
-                        <h4 class="text-sm font-bold text-green-800 dark:text-green-200 uppercase border-b border-slate-200 dark:border-slate-600 pb-2 mb-3">Cutting Forces</h4>
-                        
-                        <div class="space-y-4">
-                            <!-- Ft -->
-                            <div class="flex justify-between items-center">
-                                <div>
-                                    <span class="text-sm font-bold text-slate-600 dark:text-slate-300 block">Tangential (Ft)</span>
-                                    <span class="text-[10px] text-slate-400">(Pc_net*60000)/Vc</span>
-                                </div>
-                                <div class="text-right">
-                                    <span id="ft-display" class="text-xl font-bold text-alumex-orange">39 N</span>
-                                    <span class="text-xs text-slate-500">N</span>
-                                </div>
-                            </div>
-                            <div class="w-full bg-slate-200 rounded-full h-1.5 dark:bg-slate-700">
-                                <div id="ft-bar" class="bg-alumex-orange h-1.5 rounded-full" style="width: 45%"></div>
-                            </div>
-
-                            <!-- Fr -->
-                            <div class="flex justify-between items-center">
-                                <div>
-                                    <span class="text-sm font-bold text-slate-600 dark:text-slate-300 block">Radial (Fr)</span>
-                                    <span class="text-[10px] text-slate-400">Ft * Kr</span>
-                                </div>
-                                <div class="text-right">
-                                    <span id="fr-display" class="text-xl font-bold text-alumex-blue">20 N</span>
-                                    <span class="text-xs text-slate-500">N</span>
-                                </div>
-                            </div>
-
-                            <!-- Fa -->
-                            <div class="flex justify-between items-center">
-                                <div>
-                                    <span class="text-sm font-bold text-slate-600 dark:text-slate-300 block">Axial (Fa)</span>
-                                    <span class="text-[10px] text-slate-400">Ft * Ka</span>
-                                </div>
-                                <div class="text-right">
-                                    <span id="fa-display" class="text-xl font-bold text-alumex-green">8 N</span>
-                                    <span class="text-xs text-slate-500">N</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                  </div>
+                  <div className="mt-12 text-center text-xs text-gray-400 no-print dark:text-gray-600">
+                     Engineering Tool v1.0 • Research and Development Department • Alumex PLC
+                  </div>
+                </main>
+              </div>
             </div>
-
-            <!-- Visualization -->
-            <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 slide-in">
-                <h3 class="font-bold text-lg text-slate-800 dark:text-white mb-4 flex items-center">
-                    <i class="fas fa-directions text-alumex-orange mr-3"></i> Force Vector Visualization
-                </h3>
-                <div class="relative h-48 bg-slate-100 dark:bg-slate-900 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700">
-                    <svg id="force-vectors" class="w-full h-full"></svg>
-                </div>
-            </div>
-
-        </div>
-    </main>
-
-    <script>
-        // --- LOGIC ---
-        function calculate() {
-            // 1. Get Inputs
-            const Vc = parseFloat(document.getElementById('vc-slider').value);
-            const Dc = parseFloat(document.getElementById('dc-input').value);
-            const Zn = parseFloat(document.getElementById('zn-input').value);
-            const d = parseFloat(document.getElementById('depth-input').value);
-            const h = parseFloat(document.getElementById('height-input').value);
-            const fz = parseFloat(document.getElementById('fz-input').value);
-            const sigma = parseFloat(document.getElementById('material-select').value);
-            const eff = parseFloat(document.getElementById('eff-input').value) || 1;
-            const Kr = parseFloat(document.getElementById('kr-input').value);
-            const Ka = parseFloat(document.getElementById('ka-input').value);
-
-            // 2. Calculations
-            
-            // RPM (N)
-            const N = (Vc * 1000) / (Math.PI * Dc);
-
-            // Feed Rate (Vf)
-            const Vf = fz * Zn * N;
-
-            // Material Removal (Q) cm3/min
-            const Q = (d * h * Vf) / 1000;
-
-            // Net Power (Pc_net) kW
-            const Pc_net = (Q * sigma) / 60000;
-
-            // Gross Power (Pc_gross)
-            const Pc_gross = Pc_net / eff;
-
-            // Tangential Force (Ft) N
-            // Ft = Power(W) / Speed(m/s) = (Pc_net * 1000) / (Vc / 60) = (Pc_net * 60000) / Vc
-            let Ft = 0;
-            if(Vc > 0) Ft = (Pc_net * 60000) / Vc;
-
-            // Radial & Axial
-            const Fr = Ft * Kr;
-            const Fa = Ft * Ka;
-
-            // 3. Update DOM
-            document.getElementById('vc-value').textContent = Vc + " m/min";
-            
-            // Speed & Feed
-            document.getElementById('n-display').textContent = Math.round(N) + " RPM";
-            document.getElementById('vf-display').textContent = Math.round(Vf) + " mm/min";
-            updateStatus('n-status', N, 35, 1600, 'RPM');
-            updateStatus('vf-status', Vf, 15, 370, 'mm/min');
-
-            // Power & Q
-            document.getElementById('q-display').textContent = Q.toFixed(1) + " cm³/min";
-            document.getElementById('pc-gross-display').textContent = Pc_gross.toFixed(3) + " kW";
-            document.getElementById('pc-net-display').textContent = "Net Power: " + Pc_net.toFixed(3) + " kW";
-
-            // Forces
-            document.getElementById('ft-display').textContent = Ft.toFixed(0) + " N";
-            document.getElementById('fr-display').textContent = Fr.toFixed(0) + " N";
-            document.getElementById('fa-display').textContent = Fa.toFixed(0) + " N";
-
-            // Update Bars
-            const maxForce = 2000; // Visualization scale
-            document.getElementById('ft-bar').style.width = Math.min((Ft/maxForce)*100, 100) + "%";
-
-            // Update Vectors
-            drawVectors(Ft, Fr, Fa);
+          );
         }
 
-        function updateStatus(id, value, min, max, unit) {
-            const el = document.getElementById(id);
-            if(value >= min && value <= max) {
-                el.className = "mt-2 text-xs font-bold text-green-600 bg-green-100 p-1 rounded inline-block";
-                el.innerHTML = `<i class="fas fa-check-circle"></i> SAFE`;
-            } else {
-                el.className = "mt-2 text-xs font-bold text-red-600 bg-red-100 p-1 rounded inline-block";
-                el.innerHTML = `<i class="fas fa-exclamation-triangle"></i> UNSAFE (Limit: ${max})`;
-            }
-        }
-
-        function drawVectors(Ft, Fr, Fa) {
-            const svg = document.getElementById('force-vectors');
-            svg.innerHTML = ''; // Clear
-            const cx = svg.clientWidth / 2;
-            const cy = svg.clientHeight / 2;
-            const scale = 0.1; 
-
-            const isDark = document.documentElement.classList.contains('dark');
-            const color = isDark ? '#94a3b8' : '#475569';
-
-            // Draw Tool
-            svg.innerHTML += `<circle cx="${cx}" cy="${cy}" r="30" fill="none" stroke="${color}" stroke-width="2"/>`;
-            
-            // Ft Arrow (Right)
-            drawArrow(svg, cx, cy, cx + (Ft*scale), cy, '#ea580c');
-            // Fr Arrow (Up)
-            drawArrow(svg, cx, cy, cx, cy - (Fr*scale), '#2563eb');
-            // Fa (Circle)
-            svg.innerHTML += `<circle cx="${cx}" cy="${cy}" r="${Math.max(5, Fa*scale)}" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="2,2"/>`;
-        }
-
-        function drawArrow(svg, x1, y1, x2, y2, color) {
-            if(Math.abs(x2-x1) < 5 && Math.abs(y2-y1) < 5) return; // Don't draw tiny arrows
-            
-            // Draw shaft
-            svg.innerHTML += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="3" />`;
-            
-            // Calculate arrowhead
-            const headLength = 10; // Length of arrow head lines
-            const angle = Math.atan2(y2 - y1, x2 - x1);
-            
-            // Line 1
-            const h1x = x2 - headLength * Math.cos(angle - Math.PI / 6);
-            const h1y = y2 - headLength * Math.sin(angle - Math.PI / 6);
-            
-            // Line 2
-            const h2x = x2 - headLength * Math.cos(angle + Math.PI / 6);
-            const h2y = y2 - headLength * Math.sin(angle + Math.PI / 6);
-
-            svg.innerHTML += `<line x1="${x2}" y1="${y2}" x2="${h1x}" y2="${h1y}" stroke="${color}" stroke-width="3" />`;
-            svg.innerHTML += `<line x1="${x2}" y1="${y2}" x2="${h2x}" y2="${h2y}" stroke="${color}" stroke-width="3" />`;
-        }
-
-        // --- EVENTS ---
-        const inputs = ['vc-slider', 'dc-input', 'zn-input', 'depth-input', 'height-input', 'fz-input', 'material-select', 'eff-input', 'kr-input', 'ka-input'];
-        inputs.forEach(id => {
-            document.getElementById(id).addEventListener('input', calculate);
-        });
-
-        // Theme Toggle
-        function toggleDarkMode() {
-            document.documentElement.classList.toggle('dark');
-            calculate(); // Redraw vectors with new colors
-        }
-
-        function resetToDefaults() {
-            document.getElementById('vc-slider').value = 10;
-            document.getElementById('dc-input').value = 10;
-            document.getElementById('zn-input').value = 4;
-            document.getElementById('depth-input').value = 5.5;
-            document.getElementById('height-input').value = 29;
-            document.getElementById('fz-input').value = 0.08;
-            document.getElementById('material-select').value = "240"; // Adjusted to match your photo logic (though photo had 700, Al6063 is 240)
-            calculate();
-        }
-
-        // Init
-        calculate();
-        window.onresize = calculate;
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
     </script>
 </body>
 </html>
